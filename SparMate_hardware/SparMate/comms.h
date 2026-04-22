@@ -18,7 +18,6 @@ GuardCommand comms_dequeue_command();
 bool comms_take_emergency_stop();
 uint8_t comms_take_difficulty_override();
 
-bool button_start_pressed();
 bool button_easy_pressed();
 bool button_normal_pressed();
 bool button_advanced_pressed();

@@ -3,6 +3,6 @@
 
 #include "types.h"
 
-const Move* reaction_get_response(GuardCommand cmd);
+Move reaction_get_response(GuardCommand cmd, bool* found);
 
 #endif

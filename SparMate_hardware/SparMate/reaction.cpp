@@ -1,23 +1,25 @@
 #include "reaction.h"
 
-struct ReactionRule {
-  GuardCommand command;
-  Move response;
-};
+Move reaction_get_response(GuardCommand cmd, bool* found) {
+  struct ReactionRule {
+    GuardCommand command;
+    Move response;
+  };
 
-static const ReactionRule REACTION_MAP[] = {
-  { GUARD_LEFT_HEAD,  LeftHook() },
-  { GUARD_RIGHT_HEAD, RightHook() },
-  { GUARD_LEFT_BODY,  LeftUpper()  },
-  { GUARD_RIGHT_BODY, RightUpper()},
-};
+  static const ReactionRule REACTION_MAP[] = {
+    { GUARD_LEFT_HEAD,  RightUpper() },
+    { GUARD_RIGHT_HEAD, LeftUpper()  },
+    { GUARD_LEFT_BODY,  LeftHook()   },
+    { GUARD_RIGHT_BODY, RightHook()  },
+  };
 
-const Move* reaction_get_response(GuardCommand cmd) {
   for (const ReactionRule& rule : REACTION_MAP) {
     if (rule.command == cmd) {
-      return &rule.response;
+      if (found) *found = true;
+      return rule.response;
     }
   }
 
-  return nullptr;
+  if (found) *found = false;
+  return END();
 }

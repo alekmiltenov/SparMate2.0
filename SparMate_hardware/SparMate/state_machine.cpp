@@ -19,6 +19,7 @@ static uint32_t punchPauseStart = 0;
 
 static bool waitingBetweenPunches = false;
 static bool moveActive = false;
+static bool lastStartActive = false;
 
 static uint32_t statusBlinkStart = 0;
 static bool statusBlinkOn = false;
@@ -173,15 +174,16 @@ static bool try_start_reaction(uint32_t now) {
     return false;
   }
 
-  const Move* response = reaction_get_response(cmd);
-  if (response == nullptr) {
+  bool found = false;
+  Move response = reaction_get_response(cmd, &found);
+  if (!found) {
     return false;
   }
 
   servo_home_all();
   waitingBetweenPunches = false;
   moveActive = false;
-  execute_move(*response);
+  execute_move(response);
   transition_to(STATE_REACTING, now);
   return true;
 }
@@ -216,6 +218,12 @@ static void update_fighting(uint32_t now) {
       waitingBetweenPunches = true;
       punchPauseStart = now;
     }
+  }
+
+  // Defensive: if neither a move is active nor we are waiting between punches,
+  // something has gone wrong. Exit cleanly rather than hanging in FIGHTING.
+  if (!waitingBetweenPunches && !moveActive) {
+    transition_to(STATE_COOLDOWN, now);
   }
 }
 
@@ -259,6 +267,7 @@ void state_init() {
   pinMode(LED_STATUS_PIN, OUTPUT);
   pinMode(LED_REACTION_PIN, OUTPUT);
   pinMode(LED_DIFFICULTY_PIN, OUTPUT);
+  pinMode(START_BUTTON_PIN, INPUT_PULLUP);
   digitalWrite(LED_STATUS_PIN, LOW);
   digitalWrite(LED_REACTION_PIN, LOW);
   digitalWrite(LED_DIFFICULTY_PIN, LOW);
@@ -278,7 +287,23 @@ void state_init() {
 void state_update(uint32_t now) {
   update_leds(now);
 
-  if (button_start_pressed() || comms_take_emergency_stop()) {
+  // START button is a latching hardware switch (INPUT_PULLUP, active LOW).
+  // It acts as a continuous run-permission signal, not an event trigger.
+  // When OFF: immediately stop everything and stay in IDLE.
+  // When ON:  normal operation permitted.
+  bool startActive = (digitalRead(START_BUTTON_PIN) == LOW);
+  lastStartActive = startActive;
+  if (!startActive) {
+    if (currentState != STATE_IDLE) {
+      servo_home_all();
+      reset_combo_runtime();
+      transition_to(STATE_IDLE, now);
+    }
+    return;
+  }
+
+  // UART-sourced emergency stop still honoured while button is ON
+  if (comms_take_emergency_stop()) {
     if (currentState != STATE_IDLE) {
       emergency_stop(now);
     }

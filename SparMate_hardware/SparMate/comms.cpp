@@ -9,7 +9,6 @@ enum ParseState : uint8_t {
   PARSE_END
 };
 
-static Button btnStart = { START_BUTTON_PIN, false, false, 0, false };
 static Button btnEasy = { EASY_BUTTON_PIN, false, false, 0, false };
 static Button btnNormal = { NORMAL_BUTTON_PIN, false, false, 0, false };
 static Button btnAdvanced = { ADVANCED_BUTTON_PIN, false, false, 0, false };
@@ -70,7 +69,6 @@ static void button_update_one(Button& btn, uint32_t now) {
 }
 
 static void buttons_update(uint32_t now) {
-  button_update_one(btnStart, now);
   button_update_one(btnEasy, now);
   button_update_one(btnNormal, now);
   button_update_one(btnAdvanced, now);
@@ -102,10 +100,11 @@ static void process_frame(uint8_t type, uint8_t data) {
     case 0x03:
       emergencyStopRequested = true;
       queue_clear();
+      difficultyOverride = DIFFICULTY_NONE;
       break;
 
     case 0x04:
-      Serial2.write(static_cast<uint8_t>(0xBB));
+      Serial.write(static_cast<uint8_t>(0xBB));
       break;
 
     default:
@@ -114,8 +113,8 @@ static void process_frame(uint8_t type, uint8_t data) {
 }
 
 static void comms_update_uart() {
-  while (Serial2.available()) {
-    uint8_t b = static_cast<uint8_t>(Serial2.read());
+  while (Serial.available()) {
+    uint8_t b = static_cast<uint8_t>(Serial.read());
 
     switch (parseState) {
       case PARSE_WAIT_START:
@@ -151,14 +150,12 @@ static void comms_update_uart() {
 }
 
 void comms_init() {
-  pinMode(START_BUTTON_PIN, INPUT_PULLUP);
   pinMode(EASY_BUTTON_PIN, INPUT_PULLUP);
   pinMode(NORMAL_BUTTON_PIN, INPUT_PULLUP);
   pinMode(ADVANCED_BUTTON_PIN, INPUT_PULLUP);
   pinMode(PRO_BUTTON_PIN, INPUT_PULLUP);
 
   uint32_t now = millis();
-  button_init_one(btnStart, now);
   button_init_one(btnEasy, now);
   button_init_one(btnNormal, now);
   button_init_one(btnAdvanced, now);
@@ -195,10 +192,6 @@ uint8_t comms_take_difficulty_override() {
   uint8_t requested = difficultyOverride;
   difficultyOverride = DIFFICULTY_NONE;
   return requested;
-}
-
-bool button_start_pressed() {
-  return btnStart.pressedEvent;
 }
 
 bool button_easy_pressed() {

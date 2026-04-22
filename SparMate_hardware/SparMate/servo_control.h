@@ -23,7 +23,7 @@ struct ActivePunch {
 void servo_control_init();
 void servo_home_all();
 
-void punch_start(Servo* s, uint8_t homeAngle, bool feint);
+void punch_start(Servo* s, uint8_t homeAngle, bool feint, uint32_t now);
 bool punch_update(uint32_t now);
 bool punch_is_idle();
 

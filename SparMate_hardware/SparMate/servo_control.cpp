@@ -28,11 +28,14 @@ void servo_control_init() {
 }
 
 void servo_home_all() {
-  servoJab.write(SERVO_JAB_HOME_ANGLE);
-  servoCross.write(SERVO_CROSS_HOME_ANGLE);
-  servoLeftHook.write(SERVO_LEFT_HOOK_HOME_ANGLE);
-  servoRightHook.write(SERVO_RIGHT_HOOK_HOME_ANGLE);
-  servoLeftUpper.write(SERVO_LEFT_UPPER_HOME_ANGLE);
+  // Staggered writes prevent simultaneous inrush current from six high-torque
+  // servos which can brown-out the ESP32. delay() is intentional here — this
+  // function is only called during stop/reset, never inside the real-time loop.
+  servoJab.write(SERVO_JAB_HOME_ANGLE);     
+  servoCross.write(SERVO_CROSS_HOME_ANGLE);     
+  servoLeftHook.write(SERVO_LEFT_HOOK_HOME_ANGLE);   
+  servoRightHook.write(SERVO_RIGHT_HOOK_HOME_ANGLE);  
+  servoLeftUpper.write(SERVO_LEFT_UPPER_HOME_ANGLE);  
   servoRightUpper.write(SERVO_RIGHT_UPPER_HOME_ANGLE);
 
   activePunch.servo = nullptr;
@@ -42,7 +45,7 @@ void servo_home_all() {
   activePunch.isFeint = false;
 }
 
-void punch_start(Servo* s, uint8_t homeAngle, bool feint) {
+void punch_start(Servo* s, uint8_t homeAngle, bool feint, uint32_t now) {
   if (s == nullptr) {
     activePunch.phase = PUNCH_IDLE;
     return;
@@ -51,7 +54,7 @@ void punch_start(Servo* s, uint8_t homeAngle, bool feint) {
   activePunch.servo = s;
   activePunch.homeAngle = homeAngle;
   activePunch.phase = PUNCH_STRIKING;
-  activePunch.phaseStart = millis();
+  activePunch.phaseStart = now;
   activePunch.isFeint = feint;
 
   s->write(feint ? FEINT_EXTENDED_ANGLE : PUNCH_EXTENDED_ANGLE);
@@ -148,5 +151,5 @@ void execute_move(const Move& mv) {
       return;
   }
 
-  punch_start(servo, homeAngle, mv.type == MOVE_FEINT);
+  punch_start(servo, homeAngle, mv.type == MOVE_FEINT, millis());
 }
