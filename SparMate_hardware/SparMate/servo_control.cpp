@@ -120,9 +120,6 @@ void execute_move(const Move& mv, uint32_t now) {
     return;
   }
 
-  Serial.print("[MOVE] id=");
-  Serial.println(mv.id);
-
   Servo* servo = nullptr;
   uint8_t homeAngle = 0;
 

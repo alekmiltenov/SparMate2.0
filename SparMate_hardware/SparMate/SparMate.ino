@@ -5,7 +5,6 @@
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("=== SparMate Debug Start ===");
 
   comms_init();
   state_init();

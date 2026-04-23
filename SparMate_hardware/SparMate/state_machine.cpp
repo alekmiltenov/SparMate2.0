@@ -77,6 +77,11 @@ static void update_leds(uint32_t now) {
     return;
   }
 
+  // Ensure difficulty LEDs reflect pending selection in IDLE
+  if (currentState == STATE_IDLE) {
+    update_difficulty_leds(pendingDifficulty);
+  }
+
   if (currentState == STATE_IDLE || currentState == STATE_READY) {
     digitalWrite(LED_STATUS_PIN, HIGH);
   } else {
@@ -134,8 +139,6 @@ static void select_difficulty_from_inputs(uint32_t now) {
 
     if (pendingDifficulty != 0) {
       uint8_t selectedDifficulty = pendingDifficulty;
-      Serial.print("[DIFF] Selected: ");
-      Serial.println(selectedDifficulty);
       pendingDifficulty = 0;
       update_difficulty_leds(0);
       set_difficulty(selectedDifficulty, now);
@@ -144,13 +147,9 @@ static void select_difficulty_from_inputs(uint32_t now) {
 
   if (button_mode_pressed()) {
     pendingDifficulty++;
-    Serial.print("[DIFF] Pending: ");
-    Serial.println(pendingDifficulty);
 
     if (pendingDifficulty > DIFFICULTY_PRO) {
       pendingDifficulty = 0;
-      currentDifficulty = DIFFICULTY_NONE;
-      currentConfig = nullptr;
     }
 
     update_difficulty_leds(pendingDifficulty);
@@ -180,8 +179,6 @@ static void start_new_combo(uint32_t now) {
     return;
   }
 
-  Serial.println("[COMBO] New combo started");
-
   currentCombo = combo_pick_random(currentConfig);
   currentMoveIndex = 0;
   waitingBetweenPunches = false;
@@ -198,14 +195,6 @@ static void start_new_combo(uint32_t now) {
 
 static bool try_start_reaction(uint32_t now) {
   GuardCommand cmd = comms_get_latest_command(now);
-  // ===== DEBUG LED: shows if guard command is received =====
-if (cmd != GUARD_NONE) {
-  digitalWrite(LED_REACTION_PIN, HIGH);
-} else {
-  digitalWrite(LED_REACTION_PIN, LOW);
-}
-  Serial.print("[REACT] cmd=");
-  Serial.println(cmd);
   if (cmd == GUARD_NONE) return false;
 
   // --- BUFFER UPDATE ---
@@ -248,9 +237,6 @@ if (cmd != GUARD_NONE) {
     default: chance = 50; break;
   }
 
-  Serial.print("[REACT] chance=");
-  Serial.println(chance);
-
   if (random(0, 100) >= chance) {
     reactionInterval = 0;
     return false;
@@ -270,8 +256,6 @@ if (cmd != GUARD_NONE) {
   // --- EXECUTE ---
   lastReactionTime = now;
   reactionInterval = 0;
-
-  Serial.println("[REACT] TRIGGERED");
 
   waitingBetweenPunches = false;
   moveActive = false;
@@ -322,9 +306,6 @@ static void update_fighting(uint32_t now) {
 }
 
 static void transition_to(RobotState nextState, uint32_t now) {
-  Serial.print("[STATE] -> ");
-  Serial.println(nextState);
-
   currentState = nextState;
   stateEntryTime = now;
 

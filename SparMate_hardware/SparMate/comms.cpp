@@ -13,6 +13,7 @@ static Button btnMode = { MODE_BUTTON_PIN, false, false, 0, false };
 
 static GuardCommand latestCmd = GUARD_NONE;
 static uint32_t lastCmdTime = 0;
+static uint32_t lastReactionLedTime = 0;
 
 static ParseState parseState = PARSE_WAIT_START;
 static uint8_t msgType = 0;
@@ -41,7 +42,6 @@ static void button_update_one(Button& btn, uint32_t now) {
   if ((now - btn.lastChangeTime) > DEBOUNCE_MS) {
     if (rawPressed && !btn.currentState) {
       btn.pressedEvent = true;
-      Serial.println("[BTN] Mode button pressed");
     }
     btn.currentState = rawPressed;
   }
@@ -65,9 +65,8 @@ static void process_frame(uint8_t type, uint8_t data) {
       if (is_guard_data(data)) {
         GuardCommand cmd = static_cast<GuardCommand>(data);
         latestCmd = cmd;
-        Serial.print("[GUARD] cmd=");
-        Serial.println(cmd);
         lastCmdTime = millis();
+        lastReactionLedTime = millis();
       }
       break;
 
@@ -142,10 +141,15 @@ void comms_init() {
 void comms_update(uint32_t now) {
   comms_update_uart();
   buttons_update(now);
+  if (now - lastReactionLedTime < 100) {
+    digitalWrite(LED_REACTION_PIN, HIGH);
+  } else {
+    digitalWrite(LED_REACTION_PIN, LOW);
+  }
 }
 
 GuardCommand comms_get_latest_command(uint32_t now) {
-  if (now - lastCmdTime > 200) {
+  if (now - lastCmdTime > 1000) {
     return GUARD_NONE;
   }
 
