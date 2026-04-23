@@ -1,25 +1,23 @@
 #include "reaction.h"
 
 Move reaction_get_response(GuardCommand cmd, bool* found) {
-  struct ReactionRule {
-    GuardCommand command;
-    Move response;
-  };
+  if (found) *found = true;
 
-  static const ReactionRule REACTION_MAP[] = {
-    { GUARD_LEFT_HEAD,  RightUpper() },
-    { GUARD_RIGHT_HEAD, LeftUpper()  },
-    { GUARD_LEFT_BODY,  LeftHook()   },
-    { GUARD_RIGHT_BODY, RightHook()  },
-  };
+  switch (cmd) {
+    case GUARD_LEFT_HEAD:
+      return (random(0, 2) == 0) ? Jab() : LeftHook();
 
-  for (const ReactionRule& rule : REACTION_MAP) {
-    if (rule.command == cmd) {
-      if (found) *found = true;
-      return rule.response;
-    }
+    case GUARD_RIGHT_HEAD:
+      return (random(0, 2) == 0) ? Cross() : RightHook();
+
+    case GUARD_LEFT_BODY:
+      return LeftUpper();
+
+    case GUARD_RIGHT_BODY:
+      return RightUpper();
+
+    default:
+      if (found) *found = false;
+      return END();
   }
-
-  if (found) *found = false;
-  return END();
 }

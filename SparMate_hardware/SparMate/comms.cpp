@@ -9,14 +9,10 @@ enum ParseState : uint8_t {
   PARSE_END
 };
 
-static Button btnEasy = { EASY_BUTTON_PIN, false, false, 0, false };
-static Button btnNormal = { NORMAL_BUTTON_PIN, false, false, 0, false };
-static Button btnAdvanced = { ADVANCED_BUTTON_PIN, false, false, 0, false };
-static Button btnPro = { PRO_BUTTON_PIN, false, false, 0, false };
+static Button btnMode = { MODE_BUTTON_PIN, false, false, 0, false };
 
-static GuardCommand cmdQueue[CMD_QUEUE_SIZE];
-static uint8_t qHead = 0;
-static uint8_t qTail = 0;
+static GuardCommand latestCmd = GUARD_NONE;
+static uint32_t lastCmdTime = 0;
 
 static ParseState parseState = PARSE_WAIT_START;
 static uint8_t msgType = 0;
@@ -24,24 +20,6 @@ static uint8_t msgData = 0;
 
 static bool emergencyStopRequested = false;
 static uint8_t difficultyOverride = DIFFICULTY_NONE;
-
-static void queue_clear() {
-  qHead = 0;
-  qTail = 0;
-}
-
-static bool queue_is_full() {
-  return ((qTail + 1) % CMD_QUEUE_SIZE) == qHead;
-}
-
-static void enqueue(GuardCommand cmd) {
-  if (queue_is_full()) {
-    return;
-  }
-
-  cmdQueue[qTail] = cmd;
-  qTail = (qTail + 1) % CMD_QUEUE_SIZE;
-}
 
 static void button_init_one(Button& btn, uint32_t now) {
   bool rawPressed = (digitalRead(btn.pin) == LOW);
@@ -69,10 +47,7 @@ static void button_update_one(Button& btn, uint32_t now) {
 }
 
 static void buttons_update(uint32_t now) {
-  button_update_one(btnEasy, now);
-  button_update_one(btnNormal, now);
-  button_update_one(btnAdvanced, now);
-  button_update_one(btnPro, now);
+  button_update_one(btnMode, now);
 }
 
 static bool is_guard_data(uint8_t data) {
@@ -87,7 +62,9 @@ static void process_frame(uint8_t type, uint8_t data) {
   switch (type) {
     case 0x01:
       if (is_guard_data(data)) {
-        enqueue(static_cast<GuardCommand>(data));
+        GuardCommand cmd = static_cast<GuardCommand>(data);
+        latestCmd = cmd;
+        lastCmdTime = millis();
       }
       break;
 
@@ -99,7 +76,6 @@ static void process_frame(uint8_t type, uint8_t data) {
 
     case 0x03:
       emergencyStopRequested = true;
-      queue_clear();
       difficultyOverride = DIFFICULTY_NONE;
       break;
 
@@ -150,18 +126,11 @@ static void comms_update_uart() {
 }
 
 void comms_init() {
-  pinMode(EASY_BUTTON_PIN, INPUT_PULLUP);
-  pinMode(NORMAL_BUTTON_PIN, INPUT_PULLUP);
-  pinMode(ADVANCED_BUTTON_PIN, INPUT_PULLUP);
-  pinMode(PRO_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(MODE_BUTTON_PIN, INPUT_PULLUP);
 
   uint32_t now = millis();
-  button_init_one(btnEasy, now);
-  button_init_one(btnNormal, now);
-  button_init_one(btnAdvanced, now);
-  button_init_one(btnPro, now);
+  button_init_one(btnMode, now);
 
-  queue_clear();
   parseState = PARSE_WAIT_START;
   emergencyStopRequested = false;
   difficultyOverride = DIFFICULTY_NONE;
@@ -172,14 +141,12 @@ void comms_update(uint32_t now) {
   buttons_update(now);
 }
 
-GuardCommand comms_dequeue_command() {
-  if (qHead == qTail) {
+GuardCommand comms_get_latest_command(uint32_t now) {
+  if (now - lastCmdTime > 200) {
     return GUARD_NONE;
   }
 
-  GuardCommand cmd = cmdQueue[qHead];
-  qHead = (qHead + 1) % CMD_QUEUE_SIZE;
-  return cmd;
+  return latestCmd;
 }
 
 bool comms_take_emergency_stop() {
@@ -194,18 +161,6 @@ uint8_t comms_take_difficulty_override() {
   return requested;
 }
 
-bool button_easy_pressed() {
-  return btnEasy.pressedEvent;
-}
-
-bool button_normal_pressed() {
-  return btnNormal.pressedEvent;
-}
-
-bool button_advanced_pressed() {
-  return btnAdvanced.pressedEvent;
-}
-
-bool button_pro_pressed() {
-  return btnPro.pressedEvent;
+bool button_mode_pressed() {
+  return btnMode.pressedEvent;
 }

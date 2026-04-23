@@ -11,31 +11,46 @@ static uint8_t currentDifficulty = DIFFICULTY_NONE;
 static const DifficultyConfig* currentConfig = nullptr;
 static const Combo* currentCombo = nullptr;
 static uint8_t currentMoveIndex = 0;
+static GuardCommand lastCmds[3] = { GUARD_NONE, GUARD_NONE, GUARD_NONE };
+static uint8_t cmdIndex = 0;
 
 static uint32_t stateEntryTime = 0;
 static uint32_t readyTimerStart = 0;
 static uint16_t readyDelayMs = 0;
 static uint32_t punchPauseStart = 0;
+static uint16_t punchPauseDelayMs = 0;
+static uint16_t cooldownDelayMs = 0;
+static uint8_t pendingDifficulty = 0;
+static uint32_t lastPressTime = 0;
+static uint32_t lastReactionTime = 0;
+static uint16_t reactionInterval = 0;
 
 static bool waitingBetweenPunches = false;
 static bool moveActive = false;
-static bool lastStartActive = false;
+static bool selectingDifficulty = false;
 
 static uint32_t statusBlinkStart = 0;
 static bool statusBlinkOn = false;
 static uint32_t reactionFlashStart = 0;
 static bool reactionFlashActive = false;
-static uint8_t difficultyBlinkTogglesRemaining = 0;
-static uint32_t difficultyBlinkLastToggle = 0;
-static bool difficultyLedOn = false;
 
 static void transition_to(RobotState nextState, uint32_t now);
 
-static void schedule_difficulty_blink(uint8_t difficulty, uint32_t now) {
-  difficultyBlinkTogglesRemaining = difficulty * 2;
-  difficultyBlinkLastToggle = now;
-  difficultyLedOn = false;
-  digitalWrite(LED_DIFFICULTY_PIN, LOW);
+static uint16_t jittered_interval(uint16_t baseMs) {
+  int16_t jitter = random(-JITTER_MS, JITTER_MS);
+  int32_t adjustedMs = static_cast<int32_t>(baseMs) + jitter;
+
+  if (adjustedMs < 50) adjustedMs = 50;
+  if (adjustedMs > UINT16_MAX) adjustedMs = UINT16_MAX;
+
+  return static_cast<uint16_t>(adjustedMs);
+}
+
+static void update_difficulty_leds(uint8_t diff) {
+  digitalWrite(LED_DIFF_1, diff >= 1);
+  digitalWrite(LED_DIFF_2, diff >= 2);
+  digitalWrite(LED_DIFF_3, diff >= 3);
+  digitalWrite(LED_DIFF_4, diff >= 4);
 }
 
 static void update_leds(uint32_t now) {
@@ -46,18 +61,14 @@ static void update_leds(uint32_t now) {
     digitalWrite(LED_REACTION_PIN, LOW);
   }
 
-  if (difficultyBlinkTogglesRemaining > 0 &&
-      now - difficultyBlinkLastToggle >= LED_DIFFICULTY_BLINK_MS) {
-    difficultyBlinkLastToggle = now;
-    difficultyLedOn = !difficultyLedOn;
-    digitalWrite(LED_DIFFICULTY_PIN, difficultyLedOn ? HIGH : LOW);
-    difficultyBlinkTogglesRemaining--;
-  } else if (difficultyBlinkTogglesRemaining == 0 && difficultyLedOn) {
-    difficultyLedOn = false;
-    digitalWrite(LED_DIFFICULTY_PIN, LOW);
-  }
-
   if (currentState == STATE_FIGHTING || currentState == STATE_REACTING) {
+    bool blink = ((now / 500) % 2);
+
+    digitalWrite(LED_DIFF_1, blink && currentDifficulty >= 1);
+    digitalWrite(LED_DIFF_2, blink && currentDifficulty >= 2);
+    digitalWrite(LED_DIFF_3, blink && currentDifficulty >= 3);
+    digitalWrite(LED_DIFF_4, blink && currentDifficulty >= 4);
+
     if (now - statusBlinkStart >= LED_STATUS_BLINK_MS) {
       statusBlinkStart = now;
       statusBlinkOn = !statusBlinkOn;
@@ -79,6 +90,7 @@ static void reset_combo_runtime() {
   waitingBetweenPunches = false;
   moveActive = false;
   punchPauseStart = 0;
+  punchPauseDelayMs = 0;
 }
 
 static void emergency_stop(uint32_t now) {
@@ -86,6 +98,7 @@ static void emergency_stop(uint32_t now) {
   reset_combo_runtime();
   currentDifficulty = DIFFICULTY_NONE;
   currentConfig = nullptr;
+  update_difficulty_leds(0);
   readyDelayMs = 0;
   readyTimerStart = now;
   transition_to(STATE_IDLE, now);
@@ -100,40 +113,49 @@ static void set_difficulty(uint8_t difficulty, uint32_t now) {
   currentDifficulty = difficulty;
   currentConfig = cfg;
   readyTimerStart = now;
-  readyDelayMs = cfg->comboTimeoutMs;
-  schedule_difficulty_blink(difficulty, now);
+  readyDelayMs = jittered_interval(cfg->comboTimeoutMs);
+  update_difficulty_leds(difficulty);
   transition_to(STATE_READY, now);
 }
 
 static void select_difficulty_from_inputs(uint32_t now) {
   uint8_t uartDifficulty = comms_take_difficulty_override();
   if (uartDifficulty != DIFFICULTY_NONE) {
+    pendingDifficulty = 0;
+    update_difficulty_leds(0);
+    selectingDifficulty = false;
+    lastPressTime = 0;
     set_difficulty(uartDifficulty, now);
     return;
   }
 
-  if (button_easy_pressed()) {
-    set_difficulty(DIFFICULTY_EASY, now);
-    return;
+  if (selectingDifficulty && (now - lastPressTime >= 2000)) {
+    selectingDifficulty = false;
+
+    if (pendingDifficulty != 0) {
+      uint8_t selectedDifficulty = pendingDifficulty;
+      pendingDifficulty = 0;
+      update_difficulty_leds(0);
+      set_difficulty(selectedDifficulty, now);
+    }
   }
 
-  if (button_normal_pressed()) {
-    set_difficulty(DIFFICULTY_NORMAL, now);
-    return;
-  }
+  if (button_mode_pressed()) {
+    pendingDifficulty++;
 
-  if (button_advanced_pressed()) {
-    set_difficulty(DIFFICULTY_ADVANCED, now);
-    return;
-  }
+    if (pendingDifficulty > DIFFICULTY_PRO) {
+      pendingDifficulty = 0;
+      currentDifficulty = DIFFICULTY_NONE;
+      currentConfig = nullptr;
+    }
 
-  if (button_pro_pressed()) {
-    set_difficulty(DIFFICULTY_PRO, now);
-    return;
+    update_difficulty_leds(pendingDifficulty);
+    lastPressTime = now;
+    selectingDifficulty = true;
   }
 }
 
-static bool start_move_at_index() {
+static bool start_move_at_index(uint32_t now) {
   if (currentCombo == nullptr || currentMoveIndex >= currentCombo->count) {
     return false;
   }
@@ -143,7 +165,7 @@ static bool start_move_at_index() {
     return false;
   }
 
-  execute_move(move);
+  execute_move(move, now);
   moveActive = true;
   return true;
 }
@@ -160,7 +182,7 @@ static void start_new_combo(uint32_t now) {
   moveActive = false;
   punchPauseStart = 0;
 
-  if (currentCombo == nullptr || currentCombo->count == 0 || !start_move_at_index()) {
+  if (currentCombo == nullptr || currentCombo->count == 0 || !start_move_at_index(now)) {
     transition_to(STATE_COOLDOWN, now);
     return;
   }
@@ -169,21 +191,73 @@ static void start_new_combo(uint32_t now) {
 }
 
 static bool try_start_reaction(uint32_t now) {
-  GuardCommand cmd = comms_dequeue_command();
-  if (cmd == GUARD_NONE) {
+  GuardCommand cmd = comms_get_latest_command(now);
+  if (cmd == GUARD_NONE) return false;
+
+  // --- BUFFER UPDATE ---
+  lastCmds[cmdIndex] = cmd;
+  cmdIndex = (cmdIndex + 1) % 3;
+
+  // --- STABILITY CHECK ---
+  bool stable =
+    (lastCmds[0] == cmd && lastCmds[1] == cmd) ||
+    (lastCmds[1] == cmd && lastCmds[2] == cmd) ||
+    (lastCmds[0] == cmd && lastCmds[2] == cmd);
+
+  if (!stable) return false;
+
+  // --- RATE LIMIT ---
+  uint16_t minInterval = 0;
+
+  switch (currentDifficulty) {
+    case DIFFICULTY_EASY:     minInterval = 1200; break;
+    case DIFFICULTY_NORMAL:   minInterval = 800;  break;
+    case DIFFICULTY_ADVANCED: minInterval = 500;  break;
+    case DIFFICULTY_PRO:      minInterval = 300;  break;
+    default: minInterval = 1000; break;
+  }
+
+  if (reactionInterval == 0) {
+    reactionInterval = jittered_interval(minInterval);
+  }
+
+  if (now - lastReactionTime < reactionInterval) return false;
+
+  // --- PROBABILITY ---
+  uint8_t chance = 0;
+
+  switch (currentDifficulty) {
+    case DIFFICULTY_EASY:     chance = 40; break;
+    case DIFFICULTY_NORMAL:   chance = 60; break;
+    case DIFFICULTY_ADVANCED: chance = 80; break;
+    case DIFFICULTY_PRO:      chance = 100; break;
+    default: chance = 50; break;
+  }
+
+  if (random(0, 100) >= chance) {
+    reactionInterval = 0;
     return false;
   }
 
+  // --- COMBO PROTECTION ---
+  if (!moveActive && !waitingBetweenPunches) {
+    reactionInterval = 0;
+    return false;
+  }
+
+  // --- GET RESPONSE ---
   bool found = false;
   Move response = reaction_get_response(cmd, &found);
-  if (!found) {
-    return false;
-  }
+  if (!found) return false;
 
-  servo_home_all();
+  // --- EXECUTE ---
+  lastReactionTime = now;
+  reactionInterval = 0;
+
   waitingBetweenPunches = false;
   moveActive = false;
-  execute_move(response);
+  execute_move(response, now);
+
   transition_to(STATE_REACTING, now);
   return true;
 }
@@ -199,9 +273,9 @@ static void update_fighting(uint32_t now) {
   }
 
   if (waitingBetweenPunches) {
-    if (now - punchPauseStart >= currentConfig->punchTimeoutMs) {
+    if (now - punchPauseStart >= punchPauseDelayMs) {
       waitingBetweenPunches = false;
-      if (!start_move_at_index()) {
+      if (!start_move_at_index(now)) {
         transition_to(STATE_COOLDOWN, now);
       }
     }
@@ -217,6 +291,7 @@ static void update_fighting(uint32_t now) {
     } else {
       waitingBetweenPunches = true;
       punchPauseStart = now;
+      punchPauseDelayMs = jittered_interval(currentConfig->punchTimeoutMs);
     }
   }
 
@@ -254,9 +329,14 @@ static void transition_to(RobotState nextState, uint32_t now) {
     case STATE_COOLDOWN:
       servo_home_all();
       reset_combo_runtime();
+      cooldownDelayMs = (currentConfig == nullptr) ? 0 : jittered_interval(currentConfig->comboTimeoutMs);
+      update_difficulty_leds(currentDifficulty);
       break;
 
     case STATE_READY:
+      update_difficulty_leds(currentDifficulty);
+      break;
+
     case STATE_STARTUP:
     default:
       break;
@@ -266,11 +346,17 @@ static void transition_to(RobotState nextState, uint32_t now) {
 void state_init() {
   pinMode(LED_STATUS_PIN, OUTPUT);
   pinMode(LED_REACTION_PIN, OUTPUT);
-  pinMode(LED_DIFFICULTY_PIN, OUTPUT);
+  pinMode(LED_DIFF_1, OUTPUT);
+  pinMode(LED_DIFF_2, OUTPUT);
+  pinMode(LED_DIFF_3, OUTPUT);
+  pinMode(LED_DIFF_4, OUTPUT);
   pinMode(START_BUTTON_PIN, INPUT_PULLUP);
   digitalWrite(LED_STATUS_PIN, LOW);
   digitalWrite(LED_REACTION_PIN, LOW);
-  digitalWrite(LED_DIFFICULTY_PIN, LOW);
+  digitalWrite(LED_DIFF_1, LOW);
+  digitalWrite(LED_DIFF_2, LOW);
+  digitalWrite(LED_DIFF_3, LOW);
+  digitalWrite(LED_DIFF_4, LOW);
 
   randomSeed(static_cast<uint32_t>(micros()));
   servo_control_init();
@@ -292,14 +378,41 @@ void state_update(uint32_t now) {
   // When OFF: immediately stop everything and stay in IDLE.
   // When ON:  normal operation permitted.
   bool startActive = (digitalRead(START_BUTTON_PIN) == LOW);
-  lastStartActive = startActive;
   if (!startActive) {
     if (currentState != STATE_IDLE) {
       servo_home_all();
       reset_combo_runtime();
       transition_to(STATE_IDLE, now);
     }
+
+    // Reset difficulty selection state
+    pendingDifficulty = 0;
+    currentDifficulty = DIFFICULTY_NONE;
+    currentConfig = nullptr;
+    update_difficulty_leds(0);
+    selectingDifficulty = false;
+    lastPressTime = 0;
+
     return;
+  }
+
+  // MODE button acts as global STOP in all active states
+  if (button_mode_pressed()) {
+    if (currentState != STATE_IDLE) {
+      servo_home_all();
+      reset_combo_runtime();
+      transition_to(STATE_IDLE, now);
+
+      // Reset difficulty selection state
+      pendingDifficulty = 0;
+      currentDifficulty = DIFFICULTY_NONE;
+      currentConfig = nullptr;
+      update_difficulty_leds(0);
+      selectingDifficulty = false;
+      lastPressTime = 0;
+
+      return;
+    }
   }
 
   // UART-sourced emergency stop still honoured while button is ON
@@ -342,7 +455,7 @@ void state_update(uint32_t now) {
     case STATE_COOLDOWN:
       if (currentConfig == nullptr) {
         transition_to(STATE_IDLE, now);
-      } else if (now - stateEntryTime >= currentConfig->comboTimeoutMs) {
+      } else if (now - stateEntryTime >= cooldownDelayMs) {
         readyTimerStart = now;
         readyDelayMs = 0;
         transition_to(STATE_READY, now);

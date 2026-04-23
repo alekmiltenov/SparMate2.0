@@ -27,6 +27,6 @@ void punch_start(Servo* s, uint8_t homeAngle, bool feint, uint32_t now);
 bool punch_update(uint32_t now);
 bool punch_is_idle();
 
-void execute_move(const Move& mv);
+void execute_move(const Move& mv, uint32_t now);
 
 #endif

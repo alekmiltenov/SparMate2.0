@@ -31,12 +31,12 @@ void servo_home_all() {
   // Staggered writes prevent simultaneous inrush current from six high-torque
   // servos which can brown-out the ESP32. delay() is intentional here — this
   // function is only called during stop/reset, never inside the real-time loop.
-  servoJab.write(SERVO_JAB_HOME_ANGLE);     
-  servoCross.write(SERVO_CROSS_HOME_ANGLE);     
-  servoLeftHook.write(SERVO_LEFT_HOOK_HOME_ANGLE);   
-  servoRightHook.write(SERVO_RIGHT_HOOK_HOME_ANGLE);  
-  servoLeftUpper.write(SERVO_LEFT_UPPER_HOME_ANGLE);  
-  servoRightUpper.write(SERVO_RIGHT_UPPER_HOME_ANGLE);
+  servoJab.write(SERVO_JAB_HOME_ANGLE);        delay(15);
+  servoCross.write(SERVO_CROSS_HOME_ANGLE);    delay(15);
+  servoLeftHook.write(SERVO_LEFT_HOOK_HOME_ANGLE);  delay(15);
+  servoRightHook.write(SERVO_RIGHT_HOOK_HOME_ANGLE); delay(15);
+  servoLeftUpper.write(SERVO_LEFT_UPPER_HOME_ANGLE); delay(15);
+  servoRightUpper.write(SERVO_RIGHT_UPPER_HOME_ANGLE); delay(15);
 
   activePunch.servo = nullptr;
   activePunch.homeAngle = 0;
@@ -61,6 +61,14 @@ void punch_start(Servo* s, uint8_t homeAngle, bool feint, uint32_t now) {
 }
 
 bool punch_update(uint32_t now) {
+  if (activePunch.phase != PUNCH_IDLE) {
+    if (now - activePunch.phaseStart > 1000) {
+      activePunch.phase = PUNCH_IDLE;
+      activePunch.servo = nullptr;
+      return true;
+    }
+  }
+
   if (activePunch.phase == PUNCH_IDLE) {
     return true;
   }
@@ -107,7 +115,7 @@ bool punch_is_idle() {
   return activePunch.phase == PUNCH_IDLE;
 }
 
-void execute_move(const Move& mv) {
+void execute_move(const Move& mv, uint32_t now) {
   if (mv.type == MOVE_NONE) {
     return;
   }
@@ -151,5 +159,5 @@ void execute_move(const Move& mv) {
       return;
   }
 
-  punch_start(servo, homeAngle, mv.type == MOVE_FEINT, millis());
+  punch_start(servo, homeAngle, mv.type == MOVE_FEINT, now);
 }

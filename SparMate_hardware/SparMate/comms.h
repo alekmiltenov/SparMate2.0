@@ -14,13 +14,10 @@ struct Button {
 void comms_init();
 void comms_update(uint32_t now);
 
-GuardCommand comms_dequeue_command();
+GuardCommand comms_get_latest_command(uint32_t now);
 bool comms_take_emergency_stop();
 uint8_t comms_take_difficulty_override();
 
-bool button_easy_pressed();
-bool button_normal_pressed();
-bool button_advanced_pressed();
-bool button_pro_pressed();
+bool button_mode_pressed();
 
 #endif

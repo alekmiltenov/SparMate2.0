@@ -7,35 +7,34 @@
 #define UART_BAUD_RATE  115200
 
 //========butns===
-#define START_BUTTON_PIN     4
-#define EASY_BUTTON_PIN     22
-#define NORMAL_BUTTON_PIN   23
-#define ADVANCED_BUTTON_PIN 16
-#define PRO_BUTTON_PIN      17
+#define START_BUTTON_PIN     2
+#define MODE_BUTTON_PIN     3
 
 //==========Servos===
-#define SERVO_JAB_PIN         25  //12
-#define SERVO_LEFT_HOOK_PIN   26  //13
-#define SERVO_LEFT_UPPER_PIN  27     // 14
-#define SERVO_RIGHT_UPPER_PIN 32
-#define SERVO_RIGHT_HOOK_PIN  33
-#define SERVO_CROSS_PIN       34
+#define SERVO_JAB_PIN         4  //12
+#define SERVO_LEFT_HOOK_PIN   5  //13
+#define SERVO_LEFT_UPPER_PIN  6     // 14
+#define SERVO_RIGHT_UPPER_PIN 7
+#define SERVO_RIGHT_HOOK_PIN  8
+#define SERVO_CROSS_PIN       9
 
 //==========LEDs===
-#define LED_STATUS_PIN     12//25
-#define LED_REACTION_PIN  13// 26
-#define LED_DIFFICULTY_PIN 14//2
+#define LED_STATUS_PIN     10//25
+#define LED_REACTION_PIN  11// 26
+#define LED_DIFF_1 A0
+#define LED_DIFF_2 A1
+#define LED_DIFF_3 A2
+#define LED_DIFF_4 A3
 #define LED_STATUS_BLINK_MS 250
 #define LED_REACTION_FLASH_MS 150
-#define LED_DIFFICULTY_BLINK_MS 150
 
 //============== SETTINGS: ==============
-#define SERVO_JAB_HOME_ANGLE         170
-#define SERVO_CROSS_HOME_ANGLE        10
-#define SERVO_LEFT_HOOK_HOME_ANGLE    10
-#define SERVO_RIGHT_HOOK_HOME_ANGLE  170
-#define SERVO_LEFT_UPPER_HOME_ANGLE   10
-#define SERVO_RIGHT_UPPER_HOME_ANGLE 170
+#define SERVO_JAB_HOME_ANGLE         10
+#define SERVO_CROSS_HOME_ANGLE        170
+#define SERVO_LEFT_HOOK_HOME_ANGLE    170
+#define SERVO_RIGHT_HOOK_HOME_ANGLE  10
+#define SERVO_LEFT_UPPER_HOME_ANGLE   170
+#define SERVO_RIGHT_UPPER_HOME_ANGLE 10
 
 #define PUNCH_EXTENDED_ANGLE 90
 #define FEINT_EXTENDED_ANGLE 130
@@ -45,6 +44,7 @@
 #define PUNCH_HOLD_MS 300
 #define FEINT_HOLD_MS 150
 #define STARTUP_HOME_MS 1000
+#define JITTER_MS 50
 
 #define EASY_PUNCH_TIMEOUT_MS     3000
 #define EASY_COMBO_TIMEOUT_MS     5000
