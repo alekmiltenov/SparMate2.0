@@ -134,6 +134,8 @@ static void select_difficulty_from_inputs(uint32_t now) {
 
     if (pendingDifficulty != 0) {
       uint8_t selectedDifficulty = pendingDifficulty;
+      Serial.print("[DIFF] Selected: ");
+      Serial.println(selectedDifficulty);
       pendingDifficulty = 0;
       update_difficulty_leds(0);
       set_difficulty(selectedDifficulty, now);
@@ -142,6 +144,8 @@ static void select_difficulty_from_inputs(uint32_t now) {
 
   if (button_mode_pressed()) {
     pendingDifficulty++;
+    Serial.print("[DIFF] Pending: ");
+    Serial.println(pendingDifficulty);
 
     if (pendingDifficulty > DIFFICULTY_PRO) {
       pendingDifficulty = 0;
@@ -176,6 +180,8 @@ static void start_new_combo(uint32_t now) {
     return;
   }
 
+  Serial.println("[COMBO] New combo started");
+
   currentCombo = combo_pick_random(currentConfig);
   currentMoveIndex = 0;
   waitingBetweenPunches = false;
@@ -192,6 +198,14 @@ static void start_new_combo(uint32_t now) {
 
 static bool try_start_reaction(uint32_t now) {
   GuardCommand cmd = comms_get_latest_command(now);
+  // ===== DEBUG LED: shows if guard command is received =====
+if (cmd != GUARD_NONE) {
+  digitalWrite(LED_REACTION_PIN, HIGH);
+} else {
+  digitalWrite(LED_REACTION_PIN, LOW);
+}
+  Serial.print("[REACT] cmd=");
+  Serial.println(cmd);
   if (cmd == GUARD_NONE) return false;
 
   // --- BUFFER UPDATE ---
@@ -234,6 +248,9 @@ static bool try_start_reaction(uint32_t now) {
     default: chance = 50; break;
   }
 
+  Serial.print("[REACT] chance=");
+  Serial.println(chance);
+
   if (random(0, 100) >= chance) {
     reactionInterval = 0;
     return false;
@@ -253,6 +270,8 @@ static bool try_start_reaction(uint32_t now) {
   // --- EXECUTE ---
   lastReactionTime = now;
   reactionInterval = 0;
+
+  Serial.println("[REACT] TRIGGERED");
 
   waitingBetweenPunches = false;
   moveActive = false;
@@ -303,6 +322,9 @@ static void update_fighting(uint32_t now) {
 }
 
 static void transition_to(RobotState nextState, uint32_t now) {
+  Serial.print("[STATE] -> ");
+  Serial.println(nextState);
+
   currentState = nextState;
   stateEntryTime = now;
 
@@ -378,6 +400,7 @@ void state_update(uint32_t now) {
   // When OFF: immediately stop everything and stay in IDLE.
   // When ON:  normal operation permitted.
   bool startActive = (digitalRead(START_BUTTON_PIN) == LOW);
+ 
   if (!startActive) {
     if (currentState != STATE_IDLE) {
       servo_home_all();

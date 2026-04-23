@@ -8,23 +8,23 @@
 
 //========butns===
 #define START_BUTTON_PIN     2
-#define MODE_BUTTON_PIN     3
+#define MODE_BUTTON_PIN     4
 
 //==========Servos===
-#define SERVO_JAB_PIN         4  //12
-#define SERVO_LEFT_HOOK_PIN   5  //13
-#define SERVO_LEFT_UPPER_PIN  6     // 14
-#define SERVO_RIGHT_UPPER_PIN 7
-#define SERVO_RIGHT_HOOK_PIN  8
-#define SERVO_CROSS_PIN       9
+#define SERVO_JAB_PIN         23  //12
+#define SERVO_LEFT_HOOK_PIN   22//13
+#define SERVO_LEFT_UPPER_PIN  21     // 14
+#define SERVO_RIGHT_UPPER_PIN 19
+#define SERVO_RIGHT_HOOK_PIN  18
+#define SERVO_CROSS_PIN       5
 
 //==========LEDs===
-#define LED_STATUS_PIN     10//25
-#define LED_REACTION_PIN  11// 26
-#define LED_DIFF_1 A0
-#define LED_DIFF_2 A1
-#define LED_DIFF_3 A2
-#define LED_DIFF_4 A3
+#define LED_STATUS_PIN     35//25
+#define LED_REACTION_PIN  17// 26
+#define LED_DIFF_1 12
+#define LED_DIFF_2 14
+#define LED_DIFF_3 27
+#define LED_DIFF_4 26
 #define LED_STATUS_BLINK_MS 250
 #define LED_REACTION_FLASH_MS 150
 
@@ -43,7 +43,7 @@
 #define SERVO_RETURN_TRAVEL_MS 110
 #define PUNCH_HOLD_MS 300
 #define FEINT_HOLD_MS 150
-#define STARTUP_HOME_MS 1000
+#define STARTUP_HOME_MS 5000
 #define JITTER_MS 50
 
 #define EASY_PUNCH_TIMEOUT_MS     3000

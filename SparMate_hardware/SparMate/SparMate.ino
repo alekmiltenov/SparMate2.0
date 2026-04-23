@@ -3,7 +3,9 @@
 #include "state_machine.h"
 
 void setup() {
-  Serial.begin(DEBUG_BAUD_RATE);
+  Serial.begin(115200);
+  delay(500);
+  Serial.println("=== SparMate Debug Start ===");
 
   comms_init();
   state_init();

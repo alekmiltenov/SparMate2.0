@@ -41,6 +41,7 @@ static void button_update_one(Button& btn, uint32_t now) {
   if ((now - btn.lastChangeTime) > DEBOUNCE_MS) {
     if (rawPressed && !btn.currentState) {
       btn.pressedEvent = true;
+      Serial.println("[BTN] Mode button pressed");
     }
     btn.currentState = rawPressed;
   }
@@ -64,6 +65,8 @@ static void process_frame(uint8_t type, uint8_t data) {
       if (is_guard_data(data)) {
         GuardCommand cmd = static_cast<GuardCommand>(data);
         latestCmd = cmd;
+        Serial.print("[GUARD] cmd=");
+        Serial.println(cmd);
         lastCmdTime = millis();
       }
       break;
