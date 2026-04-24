@@ -64,6 +64,8 @@ static void process_frame(uint8_t type, uint8_t data) {
     case 0x01:
       if (is_guard_data(data)) {
         GuardCommand cmd = static_cast<GuardCommand>(data);
+        Serial.print("[FRAME] guard cmd=");
+        Serial.println(cmd);
         latestCmd = cmd;
         lastCmdTime = millis();
         lastReactionLedTime = millis();
@@ -91,8 +93,10 @@ static void process_frame(uint8_t type, uint8_t data) {
 }
 
 static void comms_update_uart() {
-  while (Serial.available()) {
-    uint8_t b = static_cast<uint8_t>(Serial.read());
+  while (Serial1.available()) {
+    uint8_t b = static_cast<uint8_t>(Serial1.read());
+    Serial.print("[UART RX] byte=");
+    Serial.println(b, HEX);
 
     switch (parseState) {
       case PARSE_WAIT_START:
@@ -129,6 +133,7 @@ static void comms_update_uart() {
 
 void comms_init() {
   pinMode(MODE_BUTTON_PIN, INPUT_PULLUP);
+  Serial1.begin(UART_BAUD_RATE, SERIAL_8N1, UART_RX_PIN, UART_TX_PIN);
 
   uint32_t now = millis();
   button_init_one(btnMode, now);
